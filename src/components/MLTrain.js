@@ -10,7 +10,6 @@ import {
 import React, { useEffect, useState, Suspense, useRef } from "react";
 import { buildModel, processImages, predictDirection } from "../model";
 import {
-    batchArrayAtom,
     trainingProgressAtom,
     lossAtom,
     modelAtom,
@@ -25,7 +24,6 @@ import {
     predictionAtom,
 } from "../GlobalState";
 import { useAtom } from "jotai";
-import { data, train } from "@tensorflow/tfjs";
 // import JSONWriter from "./JSONWriter";
 // import JSONLoader from "./JSONLoader";
 
@@ -69,6 +67,7 @@ export default function MLTrain({ webcamRef }) {
     const [model, setModel] = useAtom(modelAtom);
     const [truncatedMobileNet] = useAtom(truncatedMobileNetAtom);
     const [imgSrcArr] = useAtom(imgSrcArrAtom);
+    const [trainedSize, setTrainedSize] = useState(0);
 
     // ---- UI Display ----
     const [lossVal, setLossVal] = useAtom(lossAtom);
@@ -119,6 +118,7 @@ export default function MLTrain({ webcamRef }) {
             epochs,
             learningRate)
         setModel(model);
+        setTrainedSize(imgSrcArr.length);
     }
 
     const stopTrain = () => {
@@ -156,6 +156,13 @@ export default function MLTrain({ webcamRef }) {
                 <Typography variant="h6">
                     LOSS: {lossVal === null ? "" : lossVal} <br />
                     Dataset Size: {imgSrcArr.length} <br />
+                </Typography>
+                <Typography variant="body1" sx={{ mt: 1 }}>
+                    {model == null
+                        ? "Please train before starting the game!"
+                        : imgSrcArr.length > trainedSize
+                        ? "New data added. Retrain before playing!"
+                        : "Model is ready. You can start the game!"}
                 </Typography>
                 {/* <JSONWriter /> <br /> */}
             </Grid>

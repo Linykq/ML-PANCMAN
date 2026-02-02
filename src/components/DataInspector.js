@@ -4,32 +4,38 @@ import * as tf from "@tensorflow/tfjs";
 import { useAtom } from "jotai";
 import {
     gameRunningAtom,
+    batchSizeAtom,
     imgSrcArrAtom,
     modelAtom,
     truncatedMobileNetAtom,
 } from "../GlobalState";
 import { base64ToTensor } from "../model";
+import UncertaintyPanel from "./UncertaintyPanel";
 
 const LABELS = ["up", "down", "left", "right"];
 const SAMPLE_INTERVAL_MS = 600;
 const MAX_LIVE_FRAMES = 3;
+const MAX_LOWCONF_FRAMES = 20;
 
 function confidenceLabel(confidence) {
     if (confidence == null || Number.isNaN(confidence)) return "n/a";
     return `${(confidence * 100).toFixed(1)}%`;
 }
 
-function isLowQuality(confidence) {
-    return confidence != null && confidence < 0.5;
+function isLowQuality(confidence, threshold) {
+    return confidence != null && confidence < threshold;
 }
 
 export default function DataInspector({ webcamRef }) {
-    const [imgSrcArr] = useAtom(imgSrcArrAtom);
+    const [imgSrcArr, setImgSrcArr] = useAtom(imgSrcArrAtom);
     const [model] = useAtom(modelAtom);
     const [truncatedMobileNet] = useAtom(truncatedMobileNetAtom);
     const [isRunning] = useAtom(gameRunningAtom);
+    const [, setBatchSize] = useAtom(batchSizeAtom);
 
     const [liveFrames, setLiveFrames] = useState([]);
+    const [lowConfFrames, setLowConfFrames] = useState([]);
+    const [threshold, setThreshold] = useState(0.5);
     const predictingRef = useRef(false);
 
     useEffect(() => {
@@ -58,9 +64,16 @@ export default function DataInspector({ webcamRef }) {
                     src: shot,
                     predicted: LABELS[bestIdx],
                     confidence: probs[bestIdx],
+                    selectedLabel: LABELS[bestIdx],
                     ts: Date.now(),
                 };
                 setLiveFrames((prev) => [frame, ...prev].slice(0, MAX_LIVE_FRAMES));
+                if (isLowQuality(frame.confidence, threshold)) {
+                    setLowConfFrames((prev) => {
+                        if (prev.length && prev[0].src === frame.src) return prev;
+                        return [frame, ...prev].slice(0, MAX_LOWCONF_FRAMES);
+                    });
+                }
             } finally {
                 predictingRef.current = false;
             }
@@ -70,7 +83,17 @@ export default function DataInspector({ webcamRef }) {
             mounted = false;
             clearInterval(intervalId);
         };
-    }, [isRunning, model, truncatedMobileNet, webcamRef]);
+    }, [isRunning, model, truncatedMobileNet, webcamRef, threshold]);
+
+    useEffect(() => {
+        if (isRunning) {
+            setLowConfFrames([]);
+        }
+    }, [isRunning]);
+
+    useEffect(() => {
+        setLowConfFrames((prev) => prev.filter((f) => f.confidence < threshold));
+    }, [threshold]);
 
     const grouped = useMemo(() => {
         const base = { up: [], down: [], left: [], right: [] };
@@ -79,6 +102,32 @@ export default function DataInspector({ webcamRef }) {
         });
         return base;
     }, [imgSrcArr]);
+
+    const handleLabelChange = (index, label) => {
+        setLowConfFrames((prev) =>
+            prev.map((frame, i) =>
+                i === index ? { ...frame, selectedLabel: label } : frame
+            )
+        );
+    };
+
+    const handleAddSample = (index) => {
+        setLowConfFrames((prev) => {
+            const frame = prev[index];
+            if (!frame) return prev;
+            const label = frame.selectedLabel || frame.predicted;
+            setImgSrcArr((prevImgs) => {
+                const next = [...prevImgs, { src: frame.src, label }];
+                setBatchSize(Math.floor(next.length * 0.4));
+                return next;
+            });
+            return prev.filter((_, i) => i !== index);
+        });
+    };
+
+    const handleDeleteSample = (index) => {
+        setLowConfFrames((prev) => prev.filter((_, i) => i !== index));
+    };
 
     return (
         <Grid container spacing={2}>
@@ -114,13 +163,25 @@ export default function DataInspector({ webcamRef }) {
                                     <Chip
                                         label={confidenceLabel(frame.confidence)}
                                         size="small"
-                                        color={isLowQuality(frame.confidence) ? "error" : "success"}
+                                        color={isLowQuality(frame.confidence, threshold) ? "error" : "success"}
                                     />
                                 </Stack>
                             </Box>
                         </Box>
                     ))}
                 </Stack>
+            </Grid>
+
+            <Grid item xs={12}>
+                <UncertaintyPanel
+                    threshold={threshold}
+                    onThresholdChange={setThreshold}
+                    lowConfFrames={lowConfFrames}
+                    isRunning={isRunning}
+                    onLabelChange={handleLabelChange}
+                    onAddSample={handleAddSample}
+                    onDeleteSample={handleDeleteSample}
+                />
             </Grid>
 
             <Grid item xs={12}>
