@@ -2,6 +2,7 @@ import React from "react";
 import PacMan from "./components/PacMan";
 import MLTrain from "./components/MLTrain";
 import DataCollection from "./components/DataCollection";
+import DataInspector from "./components/DataInspector";
 import {
     Box,
     CssBaseline,
@@ -44,34 +45,29 @@ export default function App() {
                 <Toolbar />
                 <Container sx={{ paddingTop: 3 }}>
                     <Grid container spacing={3}>
-                        {/* Chart */}
-                        <Grid item xs={12} md={6} lg={6}>
-                            <Paper
-                                sx={{
-                                    p: 2,
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    marginBottom: 3,
-                                }}
-                            >
-                                {/* part 1 where we collect training data */}
+                        {/* Top row: Data collection + Training */}
+                        <Grid item xs={12} md={6}>
+                            <Paper sx={{ p: 2, display: "flex", flexDirection: "column", height: "100%" }}>
                                 <DataCollection webcamRef={webcamRef} />
                             </Paper>
-                            <Paper
-                                sx={{
-                                    p: 2,
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    height: 340,
-                                }}
-                            >
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <Paper sx={{ p: 2, display: "flex", flexDirection: "column", height: "100%" }}>
                                 <MLTrain webcamRef={webcamRef} />
                             </Paper>
                         </Grid>
-                        {/* Recent Deposits */}
-                        <Grid item xs={12} md={6} lg={6}>
+
+                        {/* Bottom row: Game + Visualization */}
+                        <Grid item xs={12} md={6}>
                             <Paper sx={{ p: 2, display: "flex", flexDirection: "column" }}>
                                 <PacMan />
+                            </Paper>
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <Paper sx={{ p: 2, display: "flex", flexDirection: "column" }}>
+                                <React.Suspense fallback={<div>Loading...</div>}>
+                                    <DataInspector webcamRef={webcamRef} />
+                                </React.Suspense>
                             </Paper>
                         </Grid>
                     </Grid>
